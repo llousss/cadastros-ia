@@ -1,0 +1,36 @@
+# Testes a cada push na main e em todo pull request, um job por sistema.
+name: testes
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  testes:
+    runs-on: windows-latest   # mesmo sistema do servidor
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [documentos, nota-fiscal]
+    env:
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        working-directory: ${{ matrix.sistema }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: ${{ matrix.sistema }}/requirements.txt
+      - name: Dependências
+        run: python -m pip install -r requirements.txt pytest httpx
+      - name: Testes
+        run: python -m pytest -q

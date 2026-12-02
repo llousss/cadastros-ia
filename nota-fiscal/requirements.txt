@@ -1,0 +1,11 @@
+flask>=3.0.0
+waitress>=3.0.0
+python-dotenv>=1.0.1
+pyodbc>=5.1.0
+requests>=2.31.0
+google-genai>=1.40.0
+# Leitura exata da chave de acesso (texto do PDF e código de barras do DANFE)
+pypdf>=5.0.0
+pypdfium2>=4.30.0
+zxing-cpp>=2.2.0
+pillow>=10.0.0

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NF-e FICTÍCIA para teste: emitente e destinatário com CPF 000.000.000-00; sem valor fiscal. -->
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe Id="NFe35261100000000000000550010000000011000000011" versao="4.00">
+      <ide><serie>1</serie><nNF>1</nNF><dhEmi>2026-11-10T09:00:00-03:00</dhEmi></ide>
+      <emit><CPF>00000000000</CPF><xNome>EMITENTE DE EXEMPLO</xNome><enderEmit><CEP>01001000</CEP></enderEmit></emit>
+      <dest><CPF>00000000000</CPF><xNome>DESTINATARIO DE EXEMPLO</xNome><enderDest><CEP>01310100</CEP></enderDest></dest>
+      <det nItem="1"><prod><xProd>MERCADORIA DE EXEMPLO</xProd><CFOP>5102</CFOP></prod></det>
+      <total><ICMSTot><vNF>100.00</vNF></ICMSTot></total>
+      <transp><vol><qVol>2</qVol><esp>VOLUMES</esp><pesoB>15.000</pesoB></vol></transp>
+    </infNFe>
+  </NFe>
+</nfeProc>

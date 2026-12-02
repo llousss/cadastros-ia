@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="{{ url_for('static', filename='icone.svg') }}" type="image/svg+xml">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lançamento de Notas via IA</title>
+    <style>
+        :root {
+            --primary: #0056b3;
+            --primary-light: #007bff;
+            --success: #28a745;
+            --warning: #ffc107;
+            --warning-bg: #fffdf2;
+            --danger: #dc3545;
+            --text-main: #333333;
+            --text-muted: #6c757d;
+            --bg-body: #f0f2f5;
+            --bg-card: #ffffff;
+            --border-color: #e0e0e0;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background-color: var(--bg-body); 
+            color: var(--text-main); 
+            padding: 30px 20px; 
+            max-width: 900px; 
+            margin: auto; 
+            line-height: 1.5;
+        }
+
+        h2 { color: var(--primary); font-weight: 600; margin-bottom: 25px; text-align: center; font-size: 1.8em; }
+        h3 { color: var(--text-main); font-weight: 600; margin-top: 0; border-bottom: 2px solid var(--bg-body); padding-bottom: 10px; margin-bottom: 20px; }
+        h4 { color: var(--primary); font-weight: 600; margin-bottom: 15px; }
+
+        .bloco { 
+            background: var(--bg-card); 
+            border: 1px solid var(--border-color); 
+            padding: 30px; 
+            border-radius: 12px; 
+            margin-bottom: 25px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
+        }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 15px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 15px; }
+        
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.85em; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        input[type="text"], input[type="file"], select { 
+            width: 100%; 
+            padding: 12px 15px; 
+            box-sizing: border-box; 
+            border: 1px solid #ced4da; 
+            border-radius: 8px; 
+            background-color: #fafafa;
+            font-size: 0.95em;
+            transition: all 0.3s ease; 
+        }
+        
+        input[type="text"]:focus, select:focus { 
+            border-color: var(--primary-light); 
+            outline: none; 
+            background-color: #fff;
+            box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.15); 
+        }
+
+        input[readonly] { background-color: #e9ecef; cursor: not-allowed; color: var(--text-muted); }
+
+        button { 
+            padding: 12px 20px; 
+            background-color: var(--primary-light); 
+            color: white; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            font-size: 1em;
+            transition: all 0.2s ease; 
+            box-shadow: 0 2px 4px rgba(0, 123, 255, 0.2);
+        }
+        
+        button:hover { background-color: var(--primary); box-shadow: 0 4px 8px rgba(0, 123, 255, 0.3); transform: translateY(-1px); }
+        button:active { transform: translateY(1px); box-shadow: none; }
+        button:disabled { background-color: #b0d4ff; cursor: not-allowed; transform: none; box-shadow: none; }
+        
+        .btn-success { background-color: var(--success); box-shadow: 0 2px 4px rgba(40, 167, 69, 0.2); }
+        .btn-success:hover { background-color: #218838; box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3); }
+
+        /* Estilo para áreas de preenchimento manual */
+        .manual { 
+            border-left: 4px solid var(--warning); 
+            background-color: var(--warning-bg); 
+            padding: 15px; 
+            border-radius: 8px; 
+        }
+        .manual label, .alerta-manual { color: #856404; font-size: 0.85em; font-weight: 600; margin-bottom: 8px; display: block; text-transform: uppercase; letter-spacing: 0.5px;}
+        .manual input, .manual select { border-color: #ffeeba; background-color: #fff; }
+        .manual input:focus, .manual select:focus { border-color: var(--warning); box-shadow: 0 0 0 4px rgba(255, 193, 7, 0.15); }
+
+        /* Estilos do Parceiro Box */
+        .parceiro-box { background-color: #f8f9fa; padding: 20px; border-radius: 8px; border-left: 5px solid #6c757d; border: 1px solid #dae0e5; border-left-width: 5px; }
+        .parceiro-ok { border-left-color: var(--success); background-color: #f0fdf4; border-color: #c3e6cb; border-left-width: 5px;}
+        .parceiro-erro { border-left-color: var(--danger); background-color: #fff5f5; border-color: #f5c6cb; border-left-width: 5px;}
+
+        /* Dropdown de Produtos AJAX */
+        .autocomplete-results { position: absolute; border: 1px solid #d4d4d4; background-color: #fff; z-index: 99; max-height: 200px; overflow-y: auto; width: calc(100% - 30px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-radius: 6px; margin-top: 5px; }
+        .autocomplete-item { padding: 12px 15px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 0.9em; transition: background 0.2s; }
+        .autocomplete-item:hover { background-color: #f0f7ff; color: var(--primary); font-weight: bold; }
+
+        /* Botão Novo Produto */
+        .btn-novo { background-color: var(--primary-light) !important; padding: 12px 15px !important; font-size: 0.9em; display: flex; align-items: center; justify-content: center; white-space: nowrap; margin-top: 0; }
+        .btn-novo:hover { background-color: var(--primary) !important; }
+
+        /* Estilos de Status e Avisos */
+        #status { margin-top: 15px; font-weight: 500; padding: 10px; border-radius: 6px; }
+        
+        hr { border: 0; height: 1px; background: var(--border-color); margin: 30px 0; }
+
+        /* Histórico */
+        #listaHistorico li { background: #fff; padding: 12px 15px; border: 1px solid #eee; border-radius: 6px; margin-bottom: 8px; font-size: 0.9em; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+
+        /* Modal Novo Produto */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.4); z-index: 1000; justify-content: center; align-items: center; backdrop-filter: blur(2px); }
+        .modal-content { background: #fff; padding: 30px; border-radius: 12px; width: 550px; max-width: 90%; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid #eee; }
+        .modal-header { font-size: 1.4em; font-weight: bold; margin-bottom: 20px; color: var(--primary); border-bottom: 2px solid #e9ecef; padding-bottom: 15px; margin-top: -10px; }
+        .modal-footer { margin-top: 30px; text-align: right; border-top: 1px solid #e9ecef; padding-top: 20px; }
+        .modal-footer button { margin-left: 10px; padding: 10px 25px; }
+
+        /* Avisos de validação (dígito verificador, formato, correção pela chave) */
+        .campo-alerta { border-color: var(--danger) !important; background-color: #fff5f5 !important; }
+        .aviso-validacao { display: block; color: var(--danger); font-size: 0.8em; font-weight: 600; margin-top: 4px; }
+        .lista-avisos { margin: 8px 0 0 18px; padding: 0; color: #856404; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+
+    <h2>🧾 Lançamento Inteligente de Notas Fiscais</h2>
+
+    <div class="bloco">
+        <h3>1. Enviar Nota Fiscal (DANFE)</h3>
+        <p style="font-size: 0.9em; color: var(--text-muted); margin-bottom: 15px;">Envie o <b>XML</b> da nota (leitura exata, sem IA) ou a foto/PDF do DANFE (pode selecionar várias partes da nota de uma vez segurando o <b>Ctrl</b>).</p>
+        <input type="file" id="arquivoNota" accept="image/*, application/pdf, .xml, text/xml, application/xml" multiple>
+        <button onclick="extrairNota()" style="margin-top: 15px;">🤖 Extrair Dados</button>
+        <div id="status"></div>
+    </div>
+
+    <div class="bloco" id="blocoHistorico" style="display: none; background-color: #f8f9fa; border-left: 5px solid #17a2b8;">
+        <h4 style="margin-top:0; margin-bottom: 15px; color: #17a2b8;">🕒 Últimos Lançamentos na Sessão</h4>
+        <ul id="listaHistorico" style="list-style: none; padding: 0; margin: 0;"></ul>
+    </div>
+
+    <div class="bloco" id="formNota" style="display: none;">
+        <h3>2. Revisão de Dados da Nota</h3>
+
+        <div class="grid-2">
+            <div class="parceiro-box" id="box_remetente">
+                <label>CNPJ / CPF Remetente:</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="cnpj_remetente" onblur="buscarParceiro('remetente')" style="margin-top: 0; flex: 1;">
+                    <button onclick="buscarParceiro('remetente')" style="margin-top: 0; padding: 10px 15px; background-color: #17a2b8;">Buscar</button>
+                </div>
+                <input type="hidden" id="remetente_id">
+                <div id="nome_remetente" style="margin-top: 12px; font-size: 0.9em; font-weight: bold;"></div>
+            </div>
+
+            <div class="parceiro-box" id="box_destinatario">
+                <label>CNPJ / CPF Destinatário:</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="cnpj_destinatario" onblur="buscarParceiro('destinatario')" style="margin-top: 0; flex: 1;">
+                    <button onclick="buscarParceiro('destinatario')" style="margin-top: 0; padding: 10px 15px; background-color: #17a2b8;">Buscar</button>
+                </div>
+                <input type="hidden" id="destinatario_id">
+                <div id="nome_destinatario" style="margin-top: 12px; font-size: 0.9em; font-weight: bold;"></div>
+            </div>
+        </div>
+
+        <div class="grid-3">
+            <div style="grid-column: span 3;"><label>Chave de Acesso (44 Dígitos)</label><input type="text" id="chave_acesso"></div>
+        </div>
+        
+        <div class="grid-3">
+            <div><label>Série</label><input type="text" id="serie"></div>
+            <div><label>Número da Nota</label><input type="text" id="numero_nota"></div>
+            <div><label>Data de Emissão</label><input type="text" id="data_emissao" placeholder="YYYY-MM-DD HH:MM:SS"></div>
+        </div>
+
+        <div class="grid-3">
+            <div><label>Espécie (Ex: Volume, Palete)</label><input type="text" id="especie"></div>
+            <div><label>Quantidade Total</label><input type="text" id="quantidade"></div>
+            <div><label>Peso Bruto Total (KG)</label><input type="text" id="peso_kg"></div>
+        </div>
+        
+        <div class="grid-3">
+            <div><label>Valor Total da Nota</label><input type="text" id="valor_mercadoria"></div>
+            <div><label>CFOP Predominante</label><input type="text" id="cfop"></div>
+            <div>
+                <label>Linha Operacional</label>
+                <input type="text" id="linha" style="background-color: var(--warning-bg); border-color: var(--warning);">
+                <div id="aviso_linha" style="font-size: 0.85em; margin-top: 8px; font-weight: 600;"></div>
+            </div>
+        </div>
+
+        <hr>
+        <h4 style="color: #d39e00;">⚠️ Atenção: Preenchimento e Busca Manual</h4>
+        
+        <div class="grid-2">
+            <div class="manual" style="position: relative;">
+                <label>Pesquisar / Vincular Produto</label>
+                <div style="display: flex; gap: 10px; align-items: stretch;">
+                    <input type="text" id="busca_produto" placeholder="Digite o nome ou código..." onkeyup="pesquisarProduto()" autocomplete="off">
+                    <button type="button" onclick="abrirModalProduto()" class="btn-novo" title="Cadastrar Novo Produto no Banco de Dados">+ Novo</button>
+                </div>
+                <input type="hidden" id="produto_codigo">
+                <div id="lista_produtos" class="autocomplete-results" style="display: none;"></div>
+                <div id="produto_selecionado" style="font-size: 0.9em; color: var(--success); margin-top: 10px; font-weight: bold;"></div>
+            </div>
+            
+            <div class="manual"><label>Natureza da Operação</label><input type="text" id="natureza" placeholder="Ex: VENDA"></div>
+        </div>
+
+        <div class="grid-2">
+            <div class="manual"><label>Peso Calculado</label><input type="text" id="peso_calculado" placeholder="Ex: 1500"></div>
+            <div class="manual"><label>Referência / Ordem Compra</label><input type="text" id="ordem_compra" placeholder="Opcional"></div>
+        </div>
+
+        <button id="btnSalvar" onclick="salvarNota()" class="btn-success" style="width: 100%; margin-top: 30px; font-size: 1.1em; padding: 15px;" disabled>⚠️ Corrija os Parceiros e Produtos para Salvar</button>
+    </div>
+
+    <div id="modalProduto" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">📦 Cadastrar Novo Produto</div>
+            
+            <label>Nome do Produto (Aparecerá nas buscas)</label>
+            <input type="text" id="mp_descricao" style="margin-bottom: 10px;">
+            
+            <div class="grid-2">
+                <div><label>Espécie (Ex: PC, VOL)</label><input type="text" id="mp_especie"></div>
+                <div><label>Natureza (Ex: VENDA)</label><input type="text" id="mp_natureza"></div>
+            </div>
+            
+            <div class="grid-2">
+                <div>
+                    <label>Grupo do Produto</label>
+                    <select id="mp_grupo_id"><option value="">A carregar grupos...</option></select>
+                </div>
+                <div>
+                    <label>Classificação</label>
+                    <select id="mp_tipo_produto">
+                        <option value="P">Produto Final</option>
+                        <option value="S">Sub-produto</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button onclick="fecharModalProduto()" style="background-color: #6c757d; border: none; box-shadow: none;">Cancelar</button>
+                <button onclick="salvarNovoProduto()" id="btnSalvarProduto" class="btn-success">Cadastrar e Usar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- FUNÇÕES DE INICIALIZAÇÃO ---
+        window.onload = function() {
+            carregarGruposProduto();
+        };
+
+        async function carregarGruposProduto() {
+            try {
+                const req = await fetch('/grupos_produto');
+                const grupos = await req.json();
+                const select = document.getElementById('mp_grupo_id');
+                select.innerHTML = '<option value="">Selecione o Grupo...</option>';
+                grupos.forEach(g => {
+                    const option = document.createElement('option');
+                    option.value = g.codigo; option.textContent = `${g.codigo} - ${g.descricao}`;
+                    select.appendChild(option);
+                });
+            } catch(e) { console.error("Erro ao carregar grupos"); }
+        }
+
+        // --- FUNÇÕES DE INTERFACE E AJAX ---
+        function copiarCodigo(btn, codigo) {
+            navigator.clipboard.writeText(codigo).then(() => {
+                const original = btn.innerHTML;
+                btn.innerHTML = "✅ Copiado!"; btn.style.backgroundColor = "var(--success)";
+                setTimeout(() => { btn.innerHTML = original; btn.style.backgroundColor = "#17a2b8"; }, 1500);
+            });
+        }
+
+        // --- FUNÇÕES DE HISTÓRICO E LIMPEZA ---
+        let historico = [];
+        function adicionarHistorico(modulo, codigo, descricao) {
+            historico.unshift({ modulo, codigo, descricao, hora: new Date().toLocaleTimeString() });
+            if (historico.length > 5) historico.pop();
+            
+            document.getElementById('blocoHistorico').style.display = 'block';
+            const lista = document.getElementById('listaHistorico');
+            lista.innerHTML = '';
+            historico.forEach(item => {
+                lista.innerHTML += `<li>
+                    <strong style="color: var(--primary);">[${item.modulo}]</strong> ID: <b>${item.codigo}</b> - ${item.descricao} 
+                    <span style="float: right; color: var(--text-muted); font-size: 0.9em;">${item.hora}</span>
+                </li>`;
+            });
+        }
+
+        function limparFormulario(idFormulario, idArquivo) {
+            const form = document.getElementById(idFormulario);
+            
+            const inputs = form.querySelectorAll('input[type="text"], input[type="hidden"]');
+            inputs.forEach(input => input.value = '');
+            const selects = form.querySelectorAll('select');
+            selects.forEach(select => select.selectedIndex = 0);
+            
+            document.getElementById('nome_remetente').innerText = '';
+            document.getElementById('box_remetente').className = 'parceiro-box';
+            document.getElementById('nome_destinatario').innerText = '';
+            document.getElementById('box_destinatario').className = 'parceiro-box';
+            document.getElementById('aviso_linha').innerText = '';
+            document.getElementById('produto_selecionado').innerText = '';
+            document.getElementById('lista_produtos').style.display = 'none';
+            mostrarAvisos({}, {}, idFormulario);
+
+            document.getElementById(idArquivo).value = '';
+        }
+
+        function verificarBloqueioSalvar() {
+            const remetente_id = document.getElementById('remetente_id').value;
+            const destinatario_id = document.getElementById('destinatario_id').value;
+            const produto_codigo = document.getElementById('produto_codigo').value;
+            const btn = document.getElementById('btnSalvar');
+
+            if (!remetente_id || !destinatario_id) {
+                btn.disabled = true;
+                btn.innerText = "⚠️ Cadastre ou Vincule os Parceiros primeiro";
+                btn.style.backgroundColor = "#b0d4ff";
+            } else if (!produto_codigo) {
+                btn.disabled = true;
+                btn.innerText = "⚠️ Selecione ou Cadastre um Produto na lista";
+                btn.style.backgroundColor = "#b0d4ff";
+            } else {
+                btn.disabled = false;
+                btn.innerText = "💾 Confirmar e Registrar Nota Fiscal";
+                btn.style.backgroundColor = "var(--success)";
+            }
+        }
+
+        async function buscarParceiro(tipo) {
+            const cnpj = document.getElementById(`cnpj_${tipo}`).value;
+            const box = document.getElementById(`box_${tipo}`);
+            const divNome = document.getElementById(`nome_${tipo}`);
+            const inputCod = document.getElementById(`cod${tipo.substring(0,3)}`);
+
+            if(!cnpj) return;
+            divNome.innerText = "⏳ Pesquisando na base..."; divNome.style.color = "var(--primary-light)";
+
+            try {
+                const req = await fetch('/buscar_parceiro', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({documento: cnpj}) });
+                const res = await req.json();
+                
+                box.classList.remove('parceiro-ok', 'parceiro-erro');
+                
+                if(res.encontrado) {
+                    box.classList.add('parceiro-ok');
+                    divNome.innerText = `✓ ${res.nome} (Cód: ${res.codigo})`;
+                    divNome.style.color = "var(--success)";
+                    inputCod.value = res.codigo;
+                } else {
+                    box.classList.add('parceiro-erro');
+                    divNome.innerText = "⚠️ Parceiro NÃO encontrado na base de dados!";
+                    divNome.style.color = "var(--danger)";
+                    inputCod.value = "";
+                }
+            } catch(e) { divNome.innerText = "❌ Erro na busca."; }
+            
+            verificarBloqueioSalvar();
+        }
+
+        // --- AUTOCREATE PRODUTOS AJAX ---
+        let delayBusca;
+        async function pesquisarProduto() {
+            clearTimeout(delayBusca);
+            const termo = document.getElementById('busca_produto').value;
+            const lista = document.getElementById('lista_produtos');
+            
+            if(termo.length < 2) { lista.style.display = 'none'; return; }
+            
+            delayBusca = setTimeout(async () => {
+                const req = await fetch(`/buscar_produto?q=${encodeURIComponent(termo)}`);
+                const produtos = await req.json();
+                
+                lista.innerHTML = '';
+                if(produtos.length === 0) {
+                    lista.innerHTML = '<div class="autocomplete-item" style="color:var(--danger);">Nenhum produto encontrado. Clique em "+ Novo" para cadastrar.</div>';
+                } else {
+                    produtos.forEach(p => {
+                        const div = document.createElement('div');
+                        div.className = 'autocomplete-item';
+                        div.innerText = `${p.produto_codigo} - ${p.descricao}`;
+                        div.onclick = () => {
+                            document.getElementById('produto_codigo').value = p.produto_codigo;
+                            document.getElementById('busca_produto').value = p.descricao;
+                            document.getElementById('produto_selecionado').innerText = `✓ Produto Vinculado: Cód ${p.produto_codigo}`;
+                            lista.style.display = 'none';
+                            verificarBloqueioSalvar();
+                        };
+                        lista.appendChild(div);
+                    });
+                }
+                lista.style.display = 'block';
+            }, 500);
+        }
+
+        document.addEventListener('click', function(e) {
+            if (e.target.id !== 'busca_produto') document.getElementById('lista_produtos').style.display = 'none';
+        });
+
+        // --- FUNÇÕES DO MODAL DE PRODUTO ---
+        function abrirModalProduto() {
+            document.getElementById('mp_descricao').value = document.getElementById('busca_produto').value.toUpperCase();
+            document.getElementById('mp_especie').value = document.getElementById('especie').value;
+            document.getElementById('mp_natureza').value = document.getElementById('natureza').value;
+            document.getElementById('modalProduto').style.display = 'flex';
+        }
+
+        function fecharModalProduto() {
+            document.getElementById('modalProduto').style.display = 'none';
+        }
+
+        async function salvarNovoProduto() {
+            const descricao = document.getElementById('mp_descricao').value;
+            const especie = document.getElementById('mp_especie').value;
+            const natureza = document.getElementById('mp_natureza').value;
+            const grupo_id = document.getElementById('mp_grupo_id').value;
+            const tipo_produto = document.getElementById('mp_tipo_produto').value;
+
+            if(!descricao || !natureza || !grupo_id) {
+                alert("Por favor, preencha o Nome, Natureza e o Grupo do Produto.");
+                return;
+            }
+
+            const btn = document.getElementById('btnSalvarProduto');
+            btn.disabled = true; btn.innerText = "⏳ Salvando...";
+
+            try {
+                const req = await fetch('/cadastrar_produto', { 
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify({ descricao: descricao, especie: especie, natureza: natureza, grupo_id: grupo_id, tipo_produto: tipo_produto }) 
+                });
+                const res = await req.json();
+                
+                if (res.erro) { alert("Falha ao cadastrar produto:\n" + res.erro); }
+                else {
+                    document.getElementById('produto_codigo').value = res.codigo_gerado;
+                    document.getElementById('busca_produto').value = descricao;
+                    document.getElementById('produto_selecionado').innerText = `✓ Produto Cadastrado e Vinculado: Cód ${res.codigo_gerado}`;
+                    document.getElementById('natureza').value = natureza;
+                    
+                    fecharModalProduto();
+                    verificarBloqueioSalvar();
+                }
+            } catch (e) { alert("Erro de comunicação: " + e); }
+            finally { btn.disabled = false; btn.innerText = "Cadastrar e Usar"; }
+        }
+
+
+        // --- FLUXO PRINCIPAL DE EXTRAÇÃO ---
+        async function extrairNota() {
+            const file = document.getElementById('arquivoNota');
+            const statusDiv = document.getElementById('status');
+            if(file.files.length === 0) { alert("Selecione o XML ou a(s) imagem(ns) da DANFE!"); return; }
+
+            statusDiv.innerHTML = "⏳ Extraindo dados da nota... Aguarde."; statusDiv.style.color = "var(--primary-light)";
+            
+            const formData = new FormData(); 
+            for (let i = 0; i < file.files.length; i++) {
+                formData.append("documento", file.files[i]);
+            }
+
+            try {
+                const resposta = await fetch('/extrair_nft', { method: 'POST', body: formData });
+                const dados = await resposta.json();
+                if(dados.erro) throw new Error(dados.erro);
+
+                document.getElementById('chave_acesso').value = dados.chave_acesso || '';
+                document.getElementById('serie').value = dados.serie || '';
+                document.getElementById('numero_nota').value = dados.numero_nota || '';
+                document.getElementById('data_emissao').value = dados.data_emissao || '';
+                document.getElementById('cfop').value = dados.cfop || '';
+                document.getElementById('especie').value = dados.especie || '';
+                document.getElementById('quantidade').value = dados.quantidade || '';
+                document.getElementById('peso_kg').value = dados.peso_bruto || '';
+                document.getElementById('valor_mercadoria').value = dados.valor_total || '';
+                
+                document.getElementById('busca_produto').value = dados.descricao_produto || '';
+                document.getElementById('produto_codigo').value = ''; 
+                document.getElementById('produto_selecionado').innerText = '⚠️ Selecione ou cadastre o produto lido acima.';
+                document.getElementById('produto_selecionado').style.color = 'var(--warning)';
+
+                document.getElementById('linha').value = dados.linha_sugerida || '';
+                const avisoLinha = document.getElementById('aviso_linha');
+                if(!dados.linha_sugerida) {
+                    avisoLinha.innerText = "IA não conseguiu cruzar o CEP com IBGE. Digite a linha manualmente."; avisoLinha.style.color = "var(--danger)";
+                } else if(!dados.linha_existe) {
+                    avisoLinha.innerText = `⚠️ A linha ${dados.linha_sugerida} não existe no sistema. Cadastre-a se necessário!`; avisoLinha.style.color = "#d39e00";
+                } else {
+                    avisoLinha.innerText = "✓ Linha válida e preenchida automaticamente!"; avisoLinha.style.color = "var(--success)";
+                }
+
+                document.getElementById('cnpj_remetente').value = dados.cnpj_remetente || '';
+                document.getElementById('remetente_id').value = dados.codigo_remetente || '';
+                const boxRem = document.getElementById('box_remetente');
+                const divNomeRem = document.getElementById('nome_remetente');
+                boxRem.classList.remove('parceiro-ok', 'parceiro-erro');
+                if(dados.codigo_remetente) {
+                    boxRem.classList.add('parceiro-ok');
+                    divNomeRem.innerText = `✓ ${dados.nome_remetente} (Cód: ${dados.codigo_remetente})`; divNomeRem.style.color = "var(--success)";
+                } else {
+                    boxRem.classList.add('parceiro-erro');
+                    divNomeRem.innerText = "⚠️ Parceiro não cadastrado. Cadastre no outro módulo e busque."; divNomeRem.style.color = "var(--danger)";
+                }
+
+                document.getElementById('cnpj_destinatario').value = dados.cnpj_destinatario || '';
+                document.getElementById('destinatario_id').value = dados.codigo_destinatario || '';
+                const boxDes = document.getElementById('box_destinatario');
+                const divNomeDes = document.getElementById('nome_destinatario');
+                boxDes.classList.remove('parceiro-ok', 'parceiro-erro');
+                if(dados.codigo_destinatario) {
+                    boxDes.classList.add('parceiro-ok');
+                    divNomeDes.innerText = `✓ ${dados.nome_destinatario} (Cód: ${dados.codigo_destinatario})`; divNomeDes.style.color = "var(--success)";
+                } else {
+                    boxDes.classList.add('parceiro-erro');
+                    divNomeDes.innerText = "⚠️ Parceiro não cadastrado. Cadastre no outro módulo e busque."; divNomeDes.style.color = "var(--danger)";
+                }
+
+                document.getElementById('formNota').style.display = 'block';
+                verificarBloqueioSalvar();
+                const avisos = mostrarAvisos(dados.avisos, {
+                    chave_acesso: 'chave_acesso', serie: 'serie', numero_nota: 'numero_nota', data_emissao: 'data_emissao',
+                    cnpj_remetente: 'cnpj_remetente', cnpj_destinatario: 'cnpj_destinatario'
+                }, 'formNota');
+                const fonte = dados.fonte === 'xml' ? 'lida do XML'
+                            : dados.chave_conferida ? `lida pela IA e conferida pela chave (${dados.chave_conferida})` : 'lida pela IA';
+                statusDiv.innerHTML = `✅ Nota ${fonte}! Revise e complete os dados manuais em amarelo.` + resumoAvisos(avisos);
+                statusDiv.style.color = avisos.total ? "#856404" : "var(--success)";
+            } catch (erro) { statusDiv.innerHTML = "❌ Erro: " + erro.message; statusDiv.style.color = "var(--danger)"; }
+        }
+
+        async function salvarNota() {
+            const btnSalvar = document.getElementById('btnSalvar');
+            btnSalvar.disabled = true; btnSalvar.innerText = "⏳ A gravar no ERP, aguarde...";
+
+            const dadosFinais = {
+                chave_acesso: document.getElementById('chave_acesso').value,
+                remetente_id: document.getElementById('remetente_id').value,
+                destinatario_id: document.getElementById('destinatario_id').value,
+                linha: document.getElementById('linha').value,
+                serie: document.getElementById('serie').value,
+                numero_nota: document.getElementById('numero_nota').value,
+                data_emissao: document.getElementById('data_emissao').value,
+                cfop: document.getElementById('cfop').value,
+                produto_codigo: document.getElementById('produto_codigo').value,
+                especie: document.getElementById('especie').value,
+                natureza: document.getElementById('natureza').value,
+                quantidade: document.getElementById('quantidade').value,
+                peso_kg: document.getElementById('peso_kg').value,
+                peso_calculado: document.getElementById('peso_calculado').value,
+                valor_mercadoria: document.getElementById('valor_mercadoria').value,
+                ordem_compra: document.getElementById('ordem_compra').value
+            };
+
+            try {
+                const req = await fetch('/cadastrar_nft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dadosFinais) });
+                const res = await req.json();
+                if (res.erro) alert("Falha ao guardar:\n\n" + res.erro);
+                else {
+                    document.getElementById('formNota').style.display = 'none';
+                    document.getElementById('status').innerHTML = `<span style="color: var(--success); font-weight: bold; font-size: 1.1em;">${res.mensagem}</span> <br><br> <button onclick="copiarCodigo(this, '${res.codigo_gerado}')" style="background-color: #17a2b8; margin-top: 0; padding: 8px 15px;">📋 Copiar ID NFT</button>`;
+                    
+                    const descNota = "NF: " + (dadosFinais.numero_nota || 'S/N');
+                    adicionarHistorico("Nota Fiscal", res.codigo_gerado, descNota);
+                    
+                    limparFormulario('formNota', 'arquivoNota');
+                }
+            } catch (e) { alert("Erro de comunicação: " + e); }
+            finally { verificarBloqueioSalvar(); }
+        }
+
+
+        // Avisos do servidor ({campo: mensagem}). "mapa" liga o campo do JSON ao id do input na tela;
+        // avisos sem input visível voltam em "soltos" para aparecer na mensagem de status.
+        function mostrarAvisos(avisos, mapa, containerId) {
+            const container = document.getElementById(containerId) || document;
+            container.querySelectorAll('.aviso-validacao').forEach(el => el.remove());
+            container.querySelectorAll('.campo-alerta').forEach(el => el.classList.remove('campo-alerta'));
+            const soltos = [];
+            Object.entries(avisos || {}).forEach(([campo, mensagem]) => {
+                const input = mapa[campo] ? document.getElementById(mapa[campo]) : null;
+                if (!input || input.type === 'hidden') { soltos.push(mensagem); return; }
+                input.classList.add('campo-alerta');
+                const aviso = document.createElement('small');
+                aviso.className = 'aviso-validacao';
+                aviso.textContent = '⚠️ ' + mensagem;
+                // Campo numa linha flex (ex.: input + botão Buscar): o aviso vai para baixo da linha
+                const linhaFlex = getComputedStyle(input.parentElement).display.includes('flex');
+                (linhaFlex ? input.parentElement : input).insertAdjacentElement('afterend', aviso);
+            });
+            return { total: Object.keys(avisos || {}).length, soltos };
+        }
+
+        function resumoAvisos(resultado) {
+            if (!resultado.total) return '';
+            const itens = resultado.soltos.map(m => `<li>${m.replace(/</g, '&lt;')}</li>`).join('');
+            return `<br>⚠️ ${resultado.total} campo(s) precisam de conferência (em vermelho).` +
+                   (itens ? `<ul class="lista-avisos">${itens}</ul>` : '');
+        }
+    </script>
+    {% if config.get('ERP_WEB_MODE') %}
+    <script>setInterval(() => fetch('/heartbeat').catch(() => {}), 30000);</script>
+    {% endif %}
+</body>
+</html>

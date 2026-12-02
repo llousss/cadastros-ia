@@ -1,0 +1,35 @@
+# Configuração e credenciais (nunca no git)
+.env
+.env.*
+!.env.example
+*.env
+credenciais*.json
+*.pem
+*.key
+
+# Bancos, logs e dados gerados
+*.db
+*.sqlite
+*.sqlite3
+*.log
+uploads/
+backup*/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Build do executável
+build/
+dist/
+*.exe
+*.spec
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
