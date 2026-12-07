@@ -1,5 +1,7 @@
 # Cadastros com IA
 
+[![testes](https://github.com/llousss/cadastros-ia/actions/workflows/testes.yml/badge.svg)](https://github.com/llousss/cadastros-ia/actions/workflows/testes.yml)
+
 Lê a foto ou o PDF de uma CNH, de um documento de veículo (CRLV) ou de uma nota fiscal com o Gemini (Vertex AI), confere os números com regras exatas e devolve o cadastro do ERP preenchido para revisão.
 
 > Cópia anonimizada de um sistema em produção numa transportadora: nomes, dados e endereços foram trocados; a lógica
